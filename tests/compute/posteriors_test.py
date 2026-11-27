@@ -19,9 +19,9 @@ from lyscripts.configs import (
 RNG = np.random.default_rng(42)
 
 
-@pytest.fixture(params=["Unilateral", "Bilateral"])
+@pytest.fixture(params=["Unilateral", "Bilateral", "Midline"])
 def model_config(request) -> ModelConfig:
-    """Create unilateral model config."""
+    """Create model config."""
     return ModelConfig(class_name=request.param)
 
 
@@ -133,3 +133,54 @@ def test_clean_pattern():
         "ipsi": {"I": True, "II": None, "III": None},
         "contra": {"I": None, "II": None, "III": False},
     }, "Number pattern cleaned wrongly."
+
+
+@pytest.fixture
+def midline_config() -> ModelConfig:
+    """Midline model with one lateralised and two extended cohorts."""
+    return ModelConfig(class_name="Midline", kwargs={"cohorts": [False, True, True]})
+
+
+@pytest.fixture
+def midline_priors(midline_config, graph_config, dist_configs) -> np.ndarray:
+    """Compute midline priors for model with three cohorts."""
+    model = construct_model(midline_config, graph_config)
+    model = add_distributions(model, dist_configs)
+    samples = RNG.uniform(size=(10, model.get_num_dims()))
+    return compute_priors(
+        model_config=midline_config,
+        graph_config=graph_config,
+        dist_configs=dist_configs,
+        samples=samples,
+        t_stages=["late"],
+        t_stages_dist=[1.0],
+    )
+
+
+def test_compute_posterior_cohort(
+    midline_config,
+    graph_config,
+    dist_configs,
+    modality_config,
+    diagnosis_config,
+    midline_priors,
+) -> None:
+    """Posteriors differ between cohorts, and cohort 0 equals ``midext=False``."""
+
+    def posteriors(**kwargs):
+        return compute_posteriors(
+            model_config=midline_config,
+            graph_config=graph_config,
+            dist_configs=dist_configs,
+            modality_configs={"D": modality_config},
+            priors=midline_priors,
+            diagnosis=diagnosis_config.model_dump(),
+            **kwargs,
+        )
+
+    cohort0, cohort1, cohort2 = (posteriors(cohort=c) for c in range(3))
+    np.testing.assert_allclose(cohort0, posteriors(midext=False))
+    assert not np.allclose(cohort1, cohort2)
+
+    with pytest.raises(ValueError, match="Inconsistent"):
+        posteriors(cohort=0, midext=True)

@@ -83,6 +83,13 @@ class DataConfig(BaseModel):
         default_factory=lambda: {i: "early" if i <= 2 else "late" for i in range(5)},
         description="Optional mapping of numeric T-stages to model T-stages.",
     )
+    cohort_bins: Sequence[float] | None = Field(
+        default=None,
+        description=(
+            "Binning for midline distance cohorts, "
+            "if multiple distance cohorts are used."
+        ),
+    )
 
     def load(self, **get_dataframe_kwargs) -> pd.DataFrame:
         """Load data from path or the :py:class:`~lydata.loader.LyDataset`."""
@@ -563,6 +570,10 @@ class ScenarioConfig(BaseModel):
         default=None,
         description="Whether the patient's tumor extends over the midline.",
     )
+    cohort: int | None = Field(
+        default=None,
+        description="Midline distance cohort of the patient's tumour.",
+    )
     mode: Literal["HMM", "BN"] = Field(
         default="HMM",
         description="Which underlying model architecture to use.",
@@ -693,6 +704,7 @@ def add_data(
     path: Path,
     side: Literal["ipsi", "contra"],
     mapping: dict[Literal[0, 1, 2, 3, 4], int | str] | None = None,
+    cohort_bins: Sequence[float] | None = None,
     inplace: bool = False,
 ) -> Model:
     """Add data to a ``model``."""
@@ -702,6 +714,8 @@ def add_data(
     kwargs = {"patient_data": data, "mapping": mapping}
     if isinstance(model, models.Unilateral):
         kwargs["side"] = side
+    if isinstance(model, models.Midline) and cohort_bins is not None:
+        kwargs["cohort_bins"] = cohort_bins
 
     if not inplace:
         model = deepcopy(model)
