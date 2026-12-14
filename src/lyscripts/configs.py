@@ -174,8 +174,8 @@ def retrieve_graph_representation(model: Model) -> graph.Representation:
     if hasattr(model, "ipsi"):
         return retrieve_graph_representation(model.ipsi)
 
-    if hasattr(model, "ext"):
-        return retrieve_graph_representation(model.ext)
+    if hasattr(model, "noext"):
+        return retrieve_graph_representation(model.noext)
 
     raise ValueError("Model does not have a graph representation.")
 
@@ -223,8 +223,8 @@ def get_symmetry_kwargs(model: Model) -> dict[str, Any]:
     if isinstance(model, models.Unilateral | models.HPVUnilateral):
         raise TypeError("Unilateral models do not have symmetry kwargs.")
 
-    if hasattr(model, "ext"):
-        return get_symmetry_kwargs(model.ext)
+    if hasattr(model, "noext"):
+        return get_symmetry_kwargs(model.noext)
 
     return getattr(model, "is_symmetric", {})
 
@@ -287,7 +287,10 @@ class ModelConfig(BaseModel):
         if isinstance(model, models.Midline):
             additional_kwargs["use_midext_evo"] = model.use_midext_evo
             additional_kwargs["use_central"] = hasattr(model, "_central")
-            additional_kwargs["use_mixing"] = hasattr(model, "mixing_param")
+            additional_kwargs["use_mixing"] = model.use_mixing
+            cohorts = [cid in model.ext_cohorts for cid in model.cohorts]
+            if cohorts != [False, True]:
+                additional_kwargs["cohorts"] = cohorts
 
             if not hasattr(model, "_unknown"):
                 additional_kwargs["marginalize_unknown"] = False
