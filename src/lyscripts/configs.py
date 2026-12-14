@@ -575,6 +575,7 @@ class ScenarioConfig(BaseModel):
     )
     cohort: int | None = Field(
         default=None,
+        ge=0,
         description="Midline distance cohort of the patient's tumour.",
     )
     mode: Literal["HMM", "BN"] = Field(
