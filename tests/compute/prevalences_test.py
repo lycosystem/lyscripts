@@ -6,7 +6,7 @@ import pytest
 from lydata import load_datasets
 from lymph.models.midline import COHORT_COL, EXT_DIST_COL
 
-from lyscripts.compute.prevalences import observe_prevalence
+from lyscripts.compute.prevalences import compute_prevalences, observe_prevalence
 from lyscripts.configs import (
     DiagnosisConfig,
     GraphConfig,
@@ -14,6 +14,8 @@ from lyscripts.configs import (
     ScenarioConfig,
     construct_model,
 )
+
+RNG = np.random.default_rng(42)
 
 
 @pytest.fixture
@@ -175,3 +177,35 @@ def test_cohort_bins_without_distance_raises(cohort_data) -> None:
             scenario_config=make_scenario(cohort=0),
             cohort_bins=BINS,
         )
+
+
+def test_compute_prevalences_cohort(
+    midline_config,
+    graph_config,
+    dist_configs,
+    modality_config,
+    diagnosis_config,
+    midline_priors,
+) -> None:
+    """Prevalences differ between cohorts, and cohort 0 equals ``midext=False``."""
+
+    def prevalences(**kwargs):
+        return compute_prevalences(
+            model_config=midline_config,
+            graph_config=graph_config,
+            dist_configs=dist_configs,
+            modality_configs={"D": modality_config},
+            priors=midline_priors,
+            diagnosis=diagnosis_config.model_dump(),
+            **kwargs,
+        )
+
+    cohort0, cohort1, cohort2 = (prevalences(cohort=c) for c in range(3))
+    np.testing.assert_allclose(cohort0, prevalences(midext=False))
+    assert not np.allclose(cohort1, cohort2)
+
+    with pytest.raises(ValueError, match="Inconsistent"):
+        prevalences(cohort=0, midext=True)
+
+    for values in (cohort0, cohort1, cohort2):
+        assert np.all((values >= 0) & (values <= 1))
