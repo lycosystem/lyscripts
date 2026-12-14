@@ -46,7 +46,7 @@ dependencies = [
     "rich",
     "rich-argparse",
     "pyyaml",
-    "lymph-model >= 1.3.3",
+    "lymph-model >= 2.0.0",
     "deprecated",
     "joblib",
     "pydantic",
