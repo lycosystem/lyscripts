@@ -19,43 +19,10 @@ from lyscripts.configs import (
 RNG = np.random.default_rng(42)
 
 
-@pytest.fixture(params=["Unilateral", "Bilateral"])
+@pytest.fixture(params=["Unilateral", "Bilateral", "Midline"])
 def model_config(request) -> ModelConfig:
-    """Create unilateral model config."""
+    """Create model config."""
     return ModelConfig(class_name=request.param)
-
-
-@pytest.fixture
-def graph_config() -> GraphConfig:
-    """Create simple graph."""
-    return GraphConfig(
-        tumor={"T": ["I", "II", "III"]},
-        lnl={"I": ["II"], "II": ["III"], "III": []},
-    )
-
-
-@pytest.fixture
-def dist_configs() -> dict[str, DistributionConfig]:
-    """Provide early and late distributions."""
-    return {
-        "early": DistributionConfig(kind="frozen", func="binomial"),
-        "late": DistributionConfig(kind="parametric", func="binomial"),
-    }
-
-
-@pytest.fixture
-def modality_config() -> ModalityConfig:
-    """Create modality config."""
-    return ModalityConfig(spec=0.9, sens=0.8)
-
-
-@pytest.fixture
-def diagnosis_config() -> DiagnosisConfig:
-    """Create a simple diagnosis config."""
-    return DiagnosisConfig(
-        ipsi={"D": {"I": True, "II": True, "III": False}},
-        contra={"D": {"I": False, "II": True, "III": False}},
-    )
 
 
 @pytest.fixture
@@ -133,3 +100,32 @@ def test_clean_pattern():
         "ipsi": {"I": True, "II": None, "III": None},
         "contra": {"I": None, "II": None, "III": False},
     }, "Number pattern cleaned wrongly."
+
+
+def test_compute_posterior_cohort(
+    midline_config,
+    graph_config,
+    dist_configs,
+    modality_config,
+    diagnosis_config,
+    midline_priors,
+) -> None:
+    """Posteriors differ between cohorts, and cohort 0 equals ``midext=False``."""
+
+    def posteriors(**kwargs):
+        return compute_posteriors(
+            model_config=midline_config,
+            graph_config=graph_config,
+            dist_configs=dist_configs,
+            modality_configs={"D": modality_config},
+            priors=midline_priors,
+            diagnosis=diagnosis_config.model_dump(),
+            **kwargs,
+        )
+
+    cohort0, cohort1, cohort2 = (posteriors(cohort=c) for c in range(3))
+    np.testing.assert_allclose(cohort0, posteriors(midext=False))
+    assert not np.allclose(cohort1, cohort2)
+
+    with pytest.raises(ValueError, match="Inconsistent"):
+        posteriors(cohort=0, midext=True)

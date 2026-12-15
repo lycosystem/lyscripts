@@ -2,12 +2,16 @@
 
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
 import pytest
 import yaml
 from lydata.utils import ModalityConfig
+from lymph.models.midline import EXT_DIST_COL
 from pydantic import ValidationError
 
 from lyscripts.configs import (
+    DataConfig,
     DistributionConfig,
     GraphConfig,
     ModelConfig,
@@ -91,7 +95,7 @@ def test_model_from_config(
         configs=distribution_configs,
     )
     assert model.ipsi.get_distribution(t_stage="late") == model.contra.get_distribution(
-        t_stage="late"
+        t_stage="late",
     )
     assert model.get_num_dims() == len(model_config.named_params)
 
@@ -112,7 +116,7 @@ def test_config_recovery(yaml_config_dict: dict) -> None:
 
     recovered_config = {}
     recovered_config["model"] = ModelConfig.from_model(model).model_dump(
-        exclude_none=True
+        exclude_none=True,
     )
     recovered_config["graph"] = GraphConfig.from_model(model).model_dump()
     recovered_config["modalities"] = {
@@ -123,3 +127,90 @@ def test_config_recovery(yaml_config_dict: dict) -> None:
     yaml_config_dict.pop("distributions")
     yaml_config_dict.pop("version")
     assert recovered_config == yaml_config_dict
+
+
+@pytest.mark.parametrize(
+    "midline_kwargs",
+    [
+        {},
+        {"cohorts": [False, True, True]},
+        {"cohorts": [False, False, True]},
+        {"use_mixing": False},
+    ],
+)
+def test_midline_config_recovery(
+    graph_config: GraphConfig,
+    midline_kwargs: dict,
+) -> None:
+    """Recovering a Midline config.
+
+    Check that it keeps cohorts and mixing, and rebuilds the model.
+    """
+    original_config = ModelConfig(class_name="Midline", kwargs=midline_kwargs)
+    model = construct_model(original_config, graph_config)
+
+    with pytest.warns(UserWarning, match="Not all kwargs"):
+        recovered_config = ModelConfig.from_model(model)
+    recovered_graph = GraphConfig.from_model(model)
+
+    for key, value in midline_kwargs.items():
+        assert recovered_config.kwargs[key] == value
+    if "cohorts" not in midline_kwargs:
+        assert "cohorts" not in recovered_config.kwargs
+
+    rebuilt = construct_model(recovered_config, recovered_graph)
+    assert list(rebuilt.get_params()) == list(model.get_params())
+
+
+@pytest.fixture
+def cohort_csv(tmp_path: Path) -> Path:
+    """Write four patients with extension distances to a CSV file."""
+    data = pd.DataFrame(
+        {
+            ("tumor", "core", "t_stage"): [1, 3, 2, 4],
+            ("tumor", "core", "extension"): [False, True, True, False],
+            EXT_DIST_COL: [-4.0, 2.0, 8.0, np.nan],
+            ("CT", "ipsi", "II"): [True, True, False, True],
+            ("CT", "ipsi", "III"): [False, True, False, False],
+            ("CT", "contra", "II"): [False, True, True, False],
+            ("CT", "contra", "III"): [False, False, True, False],
+        },
+    )
+    path = tmp_path / "data.csv"
+    data.to_csv(path, index=False)
+    return path
+
+
+COHORT_BINS = [-np.inf, 0.0, 5.0, np.inf]
+
+
+@pytest.mark.parametrize("cohort_bins", [None, COHORT_BINS])
+def test_data_config_passes_cohort_bins(cohort_csv: Path, cohort_bins) -> None:
+    """``cohort_bins`` is only passed on when set (``Bilateral`` doesn't accept it)."""
+    kwargs = DataConfig(source=cohort_csv, cohort_bins=cohort_bins).get_load_kwargs()
+
+    if cohort_bins is None:
+        assert "cohort_bins" not in kwargs
+    else:
+        assert kwargs["cohort_bins"] == cohort_bins
+
+
+def test_cohort_bins_route_patients(
+    cohort_csv: Path,
+    graph_config: GraphConfig,
+) -> None:
+    """Data loaded via ``DataConfig`` ends up in the cohort its distance bins to."""
+    model = construct_model(
+        ModelConfig(class_name="Midline", kwargs={"cohorts": [False, True, True]}),
+        graph_config,
+    )
+    model = add_modalities(model, {"CT": ModalityConfig(spec=0.9, sens=0.8)})
+    kwargs = DataConfig(source=cohort_csv, cohort_bins=COHORT_BINS).get_load_kwargs()
+
+    model.load_patient_data(**kwargs)
+
+    # `_loaded` maps each child model to the row numbers of its patients
+    loaded = {name: list(rows) for name, (_, rows) in model._loaded.items()}
+    assert loaded["cohort0"] == [0, 3]
+    assert loaded["cohort1"] == [1]
+    assert loaded["cohort2"] == [2]

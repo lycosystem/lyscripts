@@ -83,6 +83,13 @@ class DataConfig(BaseModel):
         default_factory=lambda: {i: "early" if i <= 2 else "late" for i in range(5)},
         description="Optional mapping of numeric T-stages to model T-stages.",
     )
+    cohort_bins: Sequence[float] | None = Field(
+        default=None,
+        description=(
+            "Binning for midline distance cohorts, "
+            "if multiple distance cohorts are used."
+        ),
+    )
 
     def load(self, **get_dataframe_kwargs) -> pd.DataFrame:
         """Load data from path or the :py:class:`~lydata.loader.LyDataset`."""
@@ -167,8 +174,8 @@ def retrieve_graph_representation(model: Model) -> graph.Representation:
     if hasattr(model, "ipsi"):
         return retrieve_graph_representation(model.ipsi)
 
-    if hasattr(model, "ext"):
-        return retrieve_graph_representation(model.ext)
+    if hasattr(model, "noext"):
+        return retrieve_graph_representation(model.noext)
 
     raise ValueError("Model does not have a graph representation.")
 
@@ -216,8 +223,8 @@ def get_symmetry_kwargs(model: Model) -> dict[str, Any]:
     if isinstance(model, models.Unilateral | models.HPVUnilateral):
         raise TypeError("Unilateral models do not have symmetry kwargs.")
 
-    if hasattr(model, "ext"):
-        return get_symmetry_kwargs(model.ext)
+    if hasattr(model, "noext"):
+        return get_symmetry_kwargs(model.noext)
 
     return getattr(model, "is_symmetric", {})
 
@@ -280,7 +287,10 @@ class ModelConfig(BaseModel):
         if isinstance(model, models.Midline):
             additional_kwargs["use_midext_evo"] = model.use_midext_evo
             additional_kwargs["use_central"] = hasattr(model, "_central")
-            additional_kwargs["use_mixing"] = hasattr(model, "mixing_param")
+            additional_kwargs["use_mixing"] = model.use_mixing
+            cohorts = [cid in model.ext_cohorts for cid in model.cohorts]
+            if cohorts != [False, True]:
+                additional_kwargs["cohorts"] = cohorts
 
             if not hasattr(model, "_unknown"):
                 additional_kwargs["marginalize_unknown"] = False
@@ -563,6 +573,11 @@ class ScenarioConfig(BaseModel):
         default=None,
         description="Whether the patient's tumor extends over the midline.",
     )
+    cohort: int | None = Field(
+        default=None,
+        ge=0,
+        description="Midline distance cohort of the patient's tumour.",
+    )
     mode: Literal["HMM", "BN"] = Field(
         default="HMM",
         description="Which underlying model architecture to use.",
@@ -693,6 +708,7 @@ def add_data(
     path: Path,
     side: Literal["ipsi", "contra"],
     mapping: dict[Literal[0, 1, 2, 3, 4], int | str] | None = None,
+    cohort_bins: Sequence[float] | None = None,
     inplace: bool = False,
 ) -> Model:
     """Add data to a ``model``."""
@@ -702,6 +718,8 @@ def add_data(
     kwargs = {"patient_data": data, "mapping": mapping}
     if isinstance(model, models.Unilateral):
         kwargs["side"] = side
+    if isinstance(model, models.Midline) and cohort_bins is not None:
+        kwargs["cohort_bins"] = cohort_bins
 
     if not inplace:
         model = deepcopy(model)
