@@ -42,7 +42,7 @@ jobs:
         run: pytest --cov=lyscripts --cov-config=pyproject.toml --doctest-modules src
         env:
           COVERAGE_FILE: .coverage.doctests
-          GITHUB_TOKEN: ${{ secrets.LYCOSYSTEM_READALL }}
+          GITHUB_TOKEN: ${{ github.token }}
 
       # Lastly, we collect all files that start with `.coverage` into one file and
       # create a report either as a comment on the PR or in a separate branch if its
