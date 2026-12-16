@@ -37,6 +37,7 @@ def compute_posteriors(
     priors: np.ndarray,
     diagnosis: dict[Literal["ipsi", "contra"], dict],
     midext: bool | None = None,
+    cohort: int | None = None,
     mode: Literal["HMM", "BN"] = "HMM",
     progress_desc: str = "Computing posteriors from priors",
 ) -> np.ndarray:
@@ -52,7 +53,11 @@ def compute_posteriors(
     model = add_distributions(model, dist_configs)
     model = add_modalities(model, modality_configs)
     posteriors = []
-    kwargs = {"midext": midext} if isinstance(model, models.Midline) else {}
+    kwargs = (
+        {"midext": midext, "cohort": cohort}
+        if isinstance(model, models.Midline)
+        else {}
+    )
 
     if isinstance(model, models.Unilateral | models.HPVUnilateral):
         diagnosis = diagnosis.get("ipsi")
@@ -119,7 +124,7 @@ class PosteriorsCLI(BaseComputeCLI):
                 **prior_kwargs,
             )
 
-            _fields = {"diagnosis", "midext", "mode"}
+            _fields = {"diagnosis", "midext", "mode", "cohort"}
             posterior_kwargs = scenario.model_dump(include=_fields)
 
             posteriors = cached_compute_posteriors(

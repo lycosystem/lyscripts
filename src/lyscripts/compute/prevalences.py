@@ -5,7 +5,7 @@ It can also compare this prediction to the observed prevalence in the data. As f
 risk prediction, this uses caching and computes the priors first.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Literal
 
 import lydata  # noqa: F401
@@ -17,6 +17,8 @@ from lydata.accessor import QueryPortion
 from lydata.querier import NoneQ
 from lydata.utils import is_old
 from lymph import models
+from lymph.models.midline import COHORT_COL, EXT_DIST_COL
+from lymph.models.unilateral import RAW_T_COL_NEW, RAW_T_COL_OLD
 from pydantic import Field
 from rich import progress
 
@@ -50,6 +52,7 @@ def compute_prevalences(
     priors: np.ndarray,
     diagnosis: dict[Literal["ipsi", "contra"], dict],
     midext: bool | None = None,
+    cohort: int | None = None,
     progress_desc: str = "Computing prevalences from priors",
 ) -> np.ndarray:
     """Compute the prevalence of a diagnosis given the priors and the model."""
@@ -63,8 +66,11 @@ def compute_prevalences(
 
     model = add_modalities(model, modality_configs)
     prevalences = []
-    kwargs = {"midext": midext} if isinstance(model, models.Midline) else {}
-
+    kwargs = (
+        {"midext": midext, "cohort": cohort}
+        if isinstance(model, models.Midline)
+        else {}
+    )
     for prior in progress.track(
         sequence=priors,
         description=progress_desc,
@@ -93,12 +99,14 @@ def compute_prevalences(
             # also compute the prevalence of the diagnosis *and* midline extension, but
             # we have decided to compute the diagnosis *given* midline extension.
             # https://github.com/lycosystem/lyscripts/blob/ea49ec/lyscripts/compute/prevalences.py#L217-L225
-            midext_prob = model.marginalize(
+            # In the case of a cohort set, prevalence is conditioned on belonging to
+            # that specific cohort.
+            condition_prob = model.marginalize(
                 involvement=None,
                 given_state_dist=obs_dist,
                 **kwargs,
             )
-            prevalence /= midext_prob
+            prevalence /= condition_prob
 
         prevalences.append(prevalence)
 
@@ -120,6 +128,7 @@ def observe_prevalence(
     data: pd.DataFrame,
     scenario_config: ScenarioConfig,
     mapping: dict[int, str] | Callable[[int], str] | None = None,
+    cohort_bins: Sequence[float] | None = None,
 ) -> QueryPortion:
     """Extract prevalence defined in a ``scenario`` from the ``data``.
 
@@ -127,7 +136,7 @@ def observe_prevalence(
     T-stages defined in the ``scenario``.
 
     It returns the number of patients that match the given scenario and the total
-    number of patients that are considered. E.g., in the example below we 79 patients
+    number of patients that are considered. E.g., in the example below 79 patients
     are of late T-stage and have a tumor extending over the midline. Of those, 30 were
     diagnosed with contralateral involvement in LNL II based on a CT scan.
 
@@ -141,23 +150,54 @@ def observe_prevalence(
     QueryPortion(match=np.int64(7), total=np.int64(79))
     """
     mapping = mapping or DataConfig.model_fields["mapping"].default_factory()
-    key = ("tumor", "1", "t_stage") if is_old(data) else ("tumor", "core", "t_stage")
-    data[key] = data.ly.t_stage.map(mapping)
+    t_stage_key = RAW_T_COL_OLD if is_old(data) else RAW_T_COL_NEW
 
-    has_t_stage = C("t_stage").isin(scenario_config.t_stages)
-    if scenario_config.midext is None:
-        has_midext = NoneQ()
-    else:
-        has_midext = C("midext") == scenario_config.midext
+    data[t_stage_key] = data.ly.t_stage.map(mapping)
+
+    has_t_stage = C(t_stage_key).isin(scenario_config.t_stages)
+    given = has_t_stage
+
+    if scenario_config.cohort is not None:
+        cohort = pd.Series(np.nan, index=data.index)
+
+        if COHORT_COL in data.columns:
+            cohort = data[COHORT_COL].astype(float)
+
+        if cohort_bins is not None:
+            if EXT_DIST_COL not in data.columns:
+                raise ValueError(
+                    f"`cohort_bins` given, but column {EXT_DIST_COL} is missing.",
+                )
+            binned = pd.cut(
+                data[EXT_DIST_COL],
+                bins=cohort_bins,
+                labels=np.arange(len(cohort_bins) - 1),
+                include_lowest=True,
+            ).astype(float)
+
+            cohort = cohort.fillna(binned)
+
+        elif COHORT_COL not in data.columns:
+            msg = (
+                "Data config must define cohort_bins when filtering by scenario cohort."
+            )
+            raise ValueError(msg)
+
+        data[COHORT_COL] = cohort
+        given &= C(COHORT_COL) == scenario_config.cohort
+    elif scenario_config.midext is not None:
+        given &= C("midext") == scenario_config.midext
 
     # Note that below we compute the prevalence of the diagnosis *given* midline
     # extension. This means, that when computing the prevalence of the diagnosis in
     # the model, we need to renormalize by diving by the probability of midline
     # extension. For an older - but pretty surely correct - implementation see
     # https://github.com/lycosystem/lyscripts/blob/ea49ec/lyscripts/compute/prevalences.py#L217-L225
+    # For a cohort set, prevalence is conditioned on the cohort and patients with
+    # missing distance are not counted.
     return data.ly.portion(
         query=generate_query_from_diagnosis(scenario_config.diagnosis),
-        given=has_t_stage & has_midext,
+        given=given,
     )
 
 
@@ -201,7 +241,7 @@ class PrevalencesCLI(BaseComputeCLI):
                 **prior_kwargs,
             )
 
-            _fields = {"diagnosis", "midext"}
+            _fields = {"diagnosis", "midext", "cohort"}
             prevalence_kwargs = scenario.model_dump(include=_fields)
 
             prevalences = cached_compute_prevalences(
@@ -218,6 +258,7 @@ class PrevalencesCLI(BaseComputeCLI):
                 data=self.data.load(),
                 scenario_config=scenario,
                 mapping=self.data.mapping,
+                cohort_bins=self.data.cohort_bins,
             )
             self.prevalences.save(values=prevalences, dataset=f"{i:03d}")
             self.prevalences.set_attrs(attrs=prior_kwargs, dataset=f"{i:03d}")

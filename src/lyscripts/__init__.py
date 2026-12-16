@@ -28,9 +28,11 @@ __author__ = "Roman Ludwig"
 __email__ = "gygqdstu3@mozmail.com"
 __uri__ = "https://github.com/lycosystem/lyscripts"
 
-# activate copy on write in pandas.
+# activate copy on write in pandas 2. From pandas 3 on, it is always enabled and
+# setting the option is deprecated.
 # See https://pandas.pydata.org/docs/user_guide/copy_on_write.html
-pd.options.mode.copy_on_write = True
+if int(pd.__version__.split(".")[0]) < 3:
+    pd.options.mode.copy_on_write = True
 
 logger.disable("lyscripts")
 

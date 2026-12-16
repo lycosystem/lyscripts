@@ -69,26 +69,26 @@ def test_histogram_cls(beta_samples: str):
         Histogram.from_hdf5(filename=non_existent_filename, dataname="does_not_matter")
 
     assert np.all(
-        np.isclose(hist_from_str.values, 10.0 * hist_from_path.values)
+        np.isclose(hist_from_str.values, 10.0 * hist_from_path.values),
     ), "Scaling of data does not work correclty"
     assert np.all(
         np.isclose(
             hist_from_str.left_percentile(50.0),
             hist_from_str.right_percentile(50.0),
-        )
+        ),
     ), "50% percentiles should be the same from the left and from the right."
     assert np.all(
         np.isclose(
             hist_from_path.left_percentile(10.0),
             hist_from_path.right_percentile(90.0),
-        )
+        ),
     ), "10% from the left is not the same as 90% from the right"
-    assert (
-        hist_from_str.kwargs["label"] == "beta | mega scan | 100 | ext"
-    ), "Label extraction did not work"
-    assert (
-        hist_from_path.kwargs["label"] == custom_label
-    ), "Keyword override did not work"
+    assert hist_from_str.kwargs["label"] == "beta | mega scan | 100 | ext", (
+        "Label extraction did not work"
+    )
+    assert hist_from_path.kwargs["label"] == custom_label, (
+        "Keyword override did not work"
+    )
 
 
 def test_inverted_histogram_cls(beta_samples: str):
@@ -107,26 +107,26 @@ def test_inverted_histogram_cls(beta_samples: str):
     )
 
     assert np.all(
-        np.isclose(100.0 - hist_from_str.values, hist_from_path.values)
+        np.isclose(100.0 - hist_from_str.values, hist_from_path.values),
     ), "Scaling and offsetting of data does not work correclty"
     assert np.all(
         np.isclose(
             hist_from_str.left_percentile(50.0),
             hist_from_str.right_percentile(50.0),
-        )
+        ),
     ), "50% percentiles should be the same from the left and from the right."
     assert np.all(
         np.isclose(
             hist_from_path.left_percentile(10.0),
             hist_from_path.right_percentile(90.0),
-        )
+        ),
     ), "10% from the left is not the same as 90% from the right"
-    assert (
-        hist_from_str.kwargs["label"] == "beta | mega scan | 100 | ext"
-    ), "Label extraction did not work"
-    assert (
-        hist_from_path.kwargs["label"] == custom_label
-    ), "Keyword override did not work"
+    assert hist_from_str.kwargs["label"] == "beta | mega scan | 100 | ext", (
+        "Label extraction did not work"
+    )
+    assert hist_from_path.kwargs["label"] == custom_label, (
+        "Keyword override did not work"
+    )
 
 
 def test_posterior_cls(beta_samples: str):
@@ -148,35 +148,36 @@ def test_posterior_cls(beta_samples: str):
 
     with pytest.raises(FileNotFoundError):
         BetaPosterior.from_hdf5(
-            filename=non_existent_filename, dataname="does_not_matter"
+            filename=non_existent_filename,
+            dataname="does_not_matter",
         )
 
-    assert (
-        post_from_str.num_success == post_from_path.num_success == 20
-    ), "Number of successes not correctly extracted"
-    assert (
-        post_from_str.num_total == post_from_path.num_total == 40
-    ), "Total number of trials not correctly extracted"
-    assert (
-        post_from_str.num_fail == post_from_path.num_fail == 20
-    ), "Number of failures not correctly computed"
+    assert post_from_str.num_success == post_from_path.num_success == 20, (
+        "Number of successes not correctly extracted"
+    )
+    assert post_from_str.num_total == post_from_path.num_total == 40, (
+        "Total number of trials not correctly extracted"
+    )
+    assert post_from_str.num_fail == post_from_path.num_fail == 20, (
+        "Number of failures not correctly computed"
+    )
     assert np.all(
         np.isclose(
             10 * post_from_str.pdf(x_100),
             post_from_path.pdf(x_10),
-        )
+        ),
     ), "PDFs with different scaling do not match"
     assert np.all(
         np.isclose(
             post_from_str.left_percentile(50.0),
             post_from_str.right_percentile(50.0),
-        )
+        ),
     ), "50% percentiles should be the same from the left and from the right."
     assert np.all(
         np.isclose(
             post_from_path.left_percentile(10.0),
             post_from_path.right_percentile(90.0),
-        )
+        ),
     ), "10% from the left is not the same as 90% from the right"
 
 
@@ -211,7 +212,9 @@ def test_draw_hist_kwargs(beta_samples: str):
     global_kwargs_path = "./tests/plot/results/global_kwargs"
     fig, global_kwargs_ax = plt.subplots()
     global_kwargs_ax = draw(
-        global_kwargs_ax, contents=[hist], hist_kwargs={"alpha": 0.3}
+        global_kwargs_ax,
+        contents=[hist],
+        hist_kwargs={"alpha": 0.3},
     )
     save_figure(global_kwargs_path, fig, ["png"])
 
@@ -258,11 +261,16 @@ def test_save_figure(capsys):
     output_path = "./tests/plot/results/sine"
     formats = ["png", "svg"]
 
+    # save with wrapper
     save_figure(output_path, fig, formats)
+
+    # save standard way
+    expected_path = "./tests/plot/results/sine_expected.png"
+    fig.savefig(expected_path)
 
     assert (
         mpl_comp.compare_images(
-            expected="./tests/plot/baseline/sine.png",
+            expected=expected_path,
             actual="./tests/plot/results/sine.png",
             tol=0.0,
         )

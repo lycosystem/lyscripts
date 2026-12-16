@@ -13,7 +13,7 @@ import h5py
 import matplotlib.pyplot as plt
 import numpy as np
 import scipy as sp
-from numpydantic import NDArray, Shape
+from numpydantic import NDArray
 from pydantic import BaseModel
 
 from lyscripts.decorators import (
@@ -115,7 +115,7 @@ class AbstractDistribution(BaseModel):
 class Histogram(AbstractDistribution):
     """Class containing data for plotting a histogram."""
 
-    raw_values: NDArray[Shape["*"], float]  # noqa: F722
+    raw_values: NDArray[tuple[int], float]
 
     @property
     def values(self) -> np.ndarray:
