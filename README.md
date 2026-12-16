@@ -4,19 +4,19 @@
 
 | Name                                       |    Stmts |     Miss |   Cover |   Missing |
 |------------------------------------------- | -------: | -------: | ------: | --------: |
-| src/lyscripts/\_\_init\_\_.py              |       30 |        7 |     77% |58-59, 67-73 |
+| src/lyscripts/\_\_init\_\_.py              |       31 |        7 |     77% |60-61, 69-75 |
 | src/lyscripts/\_\_main\_\_.py              |        3 |        3 |      0% |       3-6 |
 | src/lyscripts/\_version.py                 |       11 |        0 |    100% |           |
 | src/lyscripts/cli.py                       |       45 |       26 |     42% |65-71, 85-91, 104-120 |
 | src/lyscripts/compute/\_\_init\_\_.py      |        5 |        1 |     80% |        22 |
 | src/lyscripts/compute/\_\_main\_\_.py      |        5 |        5 |      0% |       3-8 |
 | src/lyscripts/compute/evidence.py          |       65 |       41 |     37% |45, 60-61, 72-95, 124-192, 196-197 |
-| src/lyscripts/compute/posteriors.py        |       46 |       19 |     59% |97-137, 141-142 |
-| src/lyscripts/compute/prevalences.py       |       82 |        7 |     91% |60-62, 96-101, 235-236 |
+| src/lyscripts/compute/posteriors.py        |       46 |       19 |     59% |102-142, 146-147 |
+| src/lyscripts/compute/prevalences.py       |       98 |        5 |     95% |63-65, 276-277 |
 | src/lyscripts/compute/priors.py            |       35 |        2 |     94% |   110-111 |
 | src/lyscripts/compute/risks.py             |       51 |       33 |     35% |47-65, 81-135, 139-140 |
 | src/lyscripts/compute/utils.py             |      118 |        6 |     95% |95, 146, 177, 188, 240, 250 |
-| src/lyscripts/configs.py                   |      280 |       41 |     85% |90, 122, 165, 173, 217, 271, 277-278, 286, 472-474, 482, 491-492, 527-536, 547, 581-584, 589, 660, 699-712, 755 |
+| src/lyscripts/configs.py                   |      287 |       39 |     86% |97, 129, 172, 180, 224, 278, 284-285, 296, 482-484, 492, 501-502, 537-546, 557, 675, 715-730, 773 |
 | src/lyscripts/data/\_\_init\_\_.py         |        6 |        1 |     83% |        53 |
 | src/lyscripts/data/\_\_main\_\_.py         |       18 |       18 |      0% |      3-36 |
 | src/lyscripts/data/collect/\_\_init\_\_.py |       58 |       27 |     53% |56-58, 64, 76, 92-116, 137-144 |
@@ -36,7 +36,7 @@
 | src/lyscripts/schedule.py                  |       11 |        5 |     55% |24-28, 32-33 |
 | src/lyscripts/schema.py                    |       22 |        3 |     86% | 61-62, 66 |
 | src/lyscripts/utils.py                     |       84 |        5 |     94% |25, 141-142, 196-197 |
-| **TOTAL**                                  | **1735** |  **496** | **71%** |           |
+| **TOTAL**                                  | **1759** |  **492** | **72%** |           |
 
 
 ## Setup coverage badge
