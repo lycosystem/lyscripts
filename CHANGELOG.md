@@ -948,7 +948,7 @@ returns `None` instead. Fixes [#11]
 ## [0.5.3] - 2022-08-22
 
 <!-- markdownlint-disable-file MD024 -->
-[1.1.0]: https://github.com/lycosystem/lyscripts/compare/1.0.1...1.0.0
+[1.1.0]: https://github.com/lycosystem/lyscripts/compare/1.0.2...1.1.0
 [1.0.2]: https://github.com/lycosystem/lyscripts/compare/1.0.1...1.0.2
 [1.0.1]: https://github.com/lycosystem/lyscripts/compare/1.0.0...1.0.1
 [1.0.0]: https://github.com/lycosystem/lyscripts/compare/1.0.0rc3...1.0.0
