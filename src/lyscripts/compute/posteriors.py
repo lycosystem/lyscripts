@@ -124,7 +124,7 @@ class PosteriorsCLI(BaseComputeCLI):
                 **prior_kwargs,
             )
 
-            _fields = {"diagnosis", "midext", "mode"}
+            _fields = {"diagnosis", "midext", "mode", "cohort"}
             posterior_kwargs = scenario.model_dump(include=_fields)
 
             posteriors = cached_compute_posteriors(
